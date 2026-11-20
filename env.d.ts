@@ -1,0 +1,14 @@
+/// <reference types="vite/client" />
+/// <reference types="react-router" />
+/// <reference types="@shopify/oxygen-workers-types" />
+/// <reference types="@shopify/hydrogen/react-router-types" />
+
+import '@total-typescript/ts-reset';
+
+declare global {
+  interface Env {
+    SHOPIFY_ADMIN_API_TOKEN: string;
+    PH_API_SECRET: string;
+    ALLOWED_ORIGINS: string;
+  }
+}
