@@ -10,5 +10,8 @@ declare global {
     SHOPIFY_ADMIN_API_TOKEN: string;
     PH_API_SECRET: string;
     ALLOWED_ORIGINS: string;
+    CALENDLY_TOKEN: string;
+    CALENDLY_EVENT_TYPES: string;
+    CALENDLY_TIMEZONE?: string;
   }
 }
