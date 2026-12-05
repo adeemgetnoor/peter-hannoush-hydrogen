@@ -7,7 +7,10 @@ import '@total-typescript/ts-reset';
 
 declare global {
   interface Env {
-    SHOPIFY_ADMIN_API_TOKEN: string;
+    SHOPIFY_ADMIN_API_TOKEN?: string;
+    /** Dev Dashboard app (Hydrogen Account API) used for client-credentials Admin API tokens. */
+    SHOPIFY_CLIENT_ID?: string;
+    SHOPIFY_CLIENT_SECRET?: string;
     PH_API_SECRET: string;
     ALLOWED_ORIGINS: string;
     CALENDLY_TOKEN: string;

@@ -2,12 +2,35 @@ const API_VERSION = '2026-10';
 
 type AdminResult<T> = {data?: T; errors?: Array<{message: string}>};
 
+// Dev Dashboard apps have no fixed token: get one with the client credentials grant
+// (SHOPIFY_CLIENT_ID / SHOPIFY_CLIENT_SECRET) and reuse it until shortly before it expires.
+// A fixed SHOPIFY_ADMIN_API_TOKEN still wins if one is set.
+let cached: {token: string; until: number} | null = null;
+
+async function adminToken(env: Env) {
+  if (env.SHOPIFY_ADMIN_API_TOKEN) return env.SHOPIFY_ADMIN_API_TOKEN;
+  if (cached && cached.until > Date.now()) return cached.token;
+  const res = await fetch(`https://${env.PUBLIC_STORE_DOMAIN}/admin/oauth/access_token`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+    body: new URLSearchParams({
+      grant_type: 'client_credentials',
+      client_id: env.SHOPIFY_CLIENT_ID ?? '',
+      client_secret: env.SHOPIFY_CLIENT_SECRET ?? '',
+    }),
+  });
+  const body = (await res.json().catch(() => ({}))) as {access_token?: string; expires_in?: number};
+  if (!body.access_token) return '';
+  cached = {token: body.access_token, until: Date.now() + Math.max(60, (body.expires_in ?? 3600) - 300) * 1000};
+  return cached.token;
+}
+
 export async function adminQuery<T>(env: Env, query: string, variables: Record<string, unknown>) {
   const res = await fetch(`https://${env.PUBLIC_STORE_DOMAIN}/admin/api/${API_VERSION}/graphql.json`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'X-Shopify-Access-Token': env.SHOPIFY_ADMIN_API_TOKEN,
+      'X-Shopify-Access-Token': await adminToken(env),
     },
     body: JSON.stringify({query, variables}),
   });
