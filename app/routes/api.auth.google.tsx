@@ -1,5 +1,5 @@
 import type {Route} from './+types/api.auth.google';
-import {RETURN_COOKIE, STATE_COOKIE, authorizeUrl, cookie, safeReturn, storefrontOrigin} from '~/lib/google.server';
+import {RETURN_COOKIE, STATE_COOKIE, authorizeUrl, cookie, safeReturn, storefrontOrigin} from '~/lib/google';
 
 // GET /api/auth/google?return_to=/pages/account  -> redirects to Google.
 export function loader({request, context}: Route.LoaderArgs) {

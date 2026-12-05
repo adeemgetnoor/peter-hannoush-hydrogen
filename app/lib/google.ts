@@ -1,4 +1,4 @@
-import {adminQuery} from '~/lib/admin.server';
+import {adminQuery} from '~/lib/admin';
 
 // Google sign-in without Multipass (the store uses new customer accounts on a non-Plus plan).
 // Flow: theme -> /api/auth/google -> Google -> /api/auth/google/callback

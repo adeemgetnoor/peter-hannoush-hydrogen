@@ -1,8 +1,8 @@
 // GET /api/booking-slots?type=store|virtual&location=Holyoke%20Mall%2C%20MA&date=2026-12-10
 // -> {slots: [{start: "2026-12-10T15:00:00.000000Z", label: "10:00 AM"}]}
 import type {Route} from './+types/api.booking-slots';
-import {handle, json} from '~/lib/http.server';
-import {calendly, dayRange, eventTypeFor, timeLabel, timeZone} from '~/lib/calendly.server';
+import {handle, json} from '~/lib/http';
+import {calendly, dayRange, eventTypeFor, timeLabel, timeZone} from '~/lib/calendly';
 
 type Available = {collection?: Array<{status: string; start_time: string}>};
 

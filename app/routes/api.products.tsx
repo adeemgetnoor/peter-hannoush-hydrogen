@@ -1,5 +1,5 @@
 import type {Route} from './+types/api.products';
-import {handle, json} from '~/lib/http.server';
+import {handle, json} from '~/lib/http';
 
 const MAX = 60;
 const HANDLE = /^[a-z0-9][a-z0-9-]*$/i;

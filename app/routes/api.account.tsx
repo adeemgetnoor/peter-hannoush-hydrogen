@@ -1,7 +1,7 @@
 import type {Route} from './+types/api.account';
-import {handle, json, readJson} from '~/lib/http.server';
-import {verifyCustomer} from '~/lib/auth.server';
-import {getCustomerFields, getCustomerProfile, setCustomerFields, type FieldInput} from '~/lib/admin.server';
+import {handle, json, readJson} from '~/lib/http';
+import {verifyCustomer} from '~/lib/auth';
+import {getCustomerFields, getCustomerProfile, setCustomerFields, type FieldInput} from '~/lib/admin';
 
 const MAX_LENGTH = 2000;
 const TEXT_KEYS = ['sizes', 'dates'] as const;

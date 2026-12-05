@@ -1,7 +1,7 @@
 import * as serverBuild from 'virtual:react-router/server-build';
 import {createRequestHandler} from '@shopify/hydrogen';
 import {createHydrogenRouterContext} from '~/lib/context';
-import {json} from '~/lib/http.server';
+import {json} from '~/lib/http';
 
 export default {
   async fetch(

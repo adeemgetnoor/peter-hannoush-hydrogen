@@ -10,7 +10,7 @@ import {
   signSession,
   storefrontOrigin,
   toBase64Url,
-} from '~/lib/google.server';
+} from '~/lib/google';
 
 function go(location: string) {
   const headers = new Headers({Location: location, 'Cache-Control': 'no-store'});

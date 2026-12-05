@@ -1,5 +1,5 @@
 import type {Route} from './+types/_index';
-import {json} from '~/lib/http.server';
+import {json} from '~/lib/http';
 
 export function loader({request, context}: Route.LoaderArgs) {
   return json(request, context.env, {

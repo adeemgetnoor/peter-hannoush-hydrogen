@@ -1,5 +1,5 @@
 import type {Route} from './+types/$';
-import {handle, json} from '~/lib/http.server';
+import {handle, json} from '~/lib/http';
 
 export function loader({request, context}: Route.LoaderArgs) {
   return handle(request, context.env, {GET: () => json(request, context.env, {error: 'Not found'}, 404)});
