@@ -50,3 +50,28 @@ export async function setCustomerFields(env: Env, customerId: string, fields: Fi
   });
   return error ?? data?.metafieldsSet.userErrors[0]?.message ?? null;
 }
+
+const PROFILE_QUERY = `
+  query CustomerProfile($id: ID!) {
+    customer(id: $id) {
+      firstName lastName numberOfOrders
+      defaultEmailAddress { emailAddress marketingState }
+      defaultPhoneNumber { phoneNumber }
+      defaultAddress { firstName lastName address1 address2 city provinceCode zip country }
+      orders(first: 20, sortKey: CREATED_AT, reverse: true) {
+        nodes {
+          id name createdAt displayFulfillmentStatus statusPageUrl
+          totalPriceSet { shopMoney { amount currencyCode } }
+          lineItems(first: 3) { nodes { title variantTitle image { url(transform: {maxWidth: 200}) } } }
+        }
+      }
+      sizes: metafield(namespace: "custom", key: "sizes") { value }
+      dates: metafield(namespace: "custom", key: "dates") { value }
+    }
+  }
+`;
+
+export async function getCustomerProfile(env: Env, customerId: string) {
+  const {data, error} = await adminQuery<{customer: Record<string, unknown> | null}>(env, PROFILE_QUERY, {id: customerId});
+  return {customer: data?.customer ?? null, error: error ?? (data?.customer ? null : 'Customer not found')};
+}

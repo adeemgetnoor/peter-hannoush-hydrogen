@@ -1,7 +1,7 @@
 import type {Route} from './+types/api.account';
 import {handle, json, readJson} from '~/lib/http.server';
 import {verifyCustomer} from '~/lib/auth.server';
-import {getCustomerFields, setCustomerFields, type FieldInput} from '~/lib/admin.server';
+import {getCustomerFields, getCustomerProfile, setCustomerFields, type FieldInput} from '~/lib/admin.server';
 
 const MAX_LENGTH = 2000;
 const TEXT_KEYS = ['sizes', 'dates'] as const;
@@ -16,6 +16,11 @@ export function loader({request, context}: Route.LoaderArgs) {
   return handle(request, env, {
     GET: () =>
       withCustomer(request, env, async (id) => {
+        // ?full=1 returns profile, orders and addresses for the Google-login account page.
+        if (new URL(request.url).searchParams.get('full')) {
+          const {customer, error: err} = await getCustomerProfile(env, id);
+          return err ? json(request, env, {error: err}, 502) : json(request, env, {customer});
+        }
         const {fields, error} = await getCustomerFields(env, id);
         return error
           ? json(request, env, {error}, 502)

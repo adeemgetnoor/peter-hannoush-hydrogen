@@ -13,5 +13,9 @@ declare global {
     CALENDLY_TOKEN: string;
     CALENDLY_EVENT_TYPES: string;
     CALENDLY_TIMEZONE?: string;
+    GOOGLE_CLIENT_ID: string;
+    GOOGLE_CLIENT_SECRET: string;
+    /** Theme site origin, e.g. https://hannoush.com. Defaults to https://PUBLIC_STORE_DOMAIN. */
+    STOREFRONT_ORIGIN?: string;
   }
 }
