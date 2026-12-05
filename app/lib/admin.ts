@@ -77,7 +77,7 @@ export async function setCustomerFields(env: Env, customerId: string, fields: Fi
 const PROFILE_QUERY = `
   query CustomerProfile($id: ID!) {
     customer(id: $id) {
-      firstName lastName numberOfOrders
+      firstName lastName numberOfOrders createdAt
       defaultEmailAddress { emailAddress marketingState }
       defaultPhoneNumber { phoneNumber }
       defaultAddress { firstName lastName address1 address2 city provinceCode zip country }
@@ -90,6 +90,7 @@ const PROFILE_QUERY = `
       }
       sizes: metafield(namespace: "custom", key: "sizes") { value }
       dates: metafield(namespace: "custom", key: "dates") { value }
+      homeStore: metafield(namespace: "custom", key: "home_store") { value }
     }
   }
 `;
