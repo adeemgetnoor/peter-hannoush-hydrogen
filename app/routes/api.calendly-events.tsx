@@ -24,7 +24,7 @@ export function loader({request, context}: Route.LoaderArgs) {
         for (const t of r.collection) out.push({name: t.name, owner: t.profile?.name ?? '', uri: t.uri, url: t.scheduling_url});
         token = r.pagination?.next_page_token ?? '';
       } while (token);
-      return json({count: out.length, events: out});
+      return json(request, env, {count: out.length, events: out});
     },
   });
 }
