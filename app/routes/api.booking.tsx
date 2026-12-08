@@ -86,7 +86,10 @@ export function action({request, context}: Route.ActionArgs) {
         return json(
           request,
           env,
-          {error: taken ? 'That time was just taken. Please pick another.' : 'Booking failed. Please try again or email us.'},
+          {
+            error: taken ? 'That time was just taken. Please pick another.' : 'Booking failed. Please try again or email us.',
+            ...(e instanceof CalendlyError && {detail: e.message}),
+          },
           taken ? 409 : 502,
         );
       }
