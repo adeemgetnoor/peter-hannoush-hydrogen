@@ -63,11 +63,27 @@ export function action({request, context}: Route.ActionArgs) {
 
       try {
         // Calendly needs the meeting location; use the event type's own first one (store address, Google Meet...).
-        const et = await calendly<{resource?: {locations?: Array<{kind: string; location?: string}>}}>(
+        const et = await calendly<{
+          resource?: {
+            locations?: Array<{kind: string; location?: string}>;
+            custom_questions?: Array<{name: string; type: string; position: number; enabled: boolean; required: boolean; answer_choices?: string[]}>;
+          };
+        }>(
           env,
           `/event_types/${eventType.split('/').pop()}`,
         );
         const loc = et.resource?.locations?.[0];
+        // Answer every question the event type asks (Calendly rejects blank required ones).
+        const qs = (et.resource?.custom_questions ?? []).filter((q) => q.enabled);
+        const answerFor = (q: {name: string; type: string; answer_choices?: string[]}) => {
+          const n = q.name.toLowerCase();
+          if (q.type === 'phone_number' || /phone|mobile|cell/.test(n)) return phone || 'Not given';
+          if (q.answer_choices?.length) return q.answer_choices[0];
+          return notes;
+        };
+        const qa = qs.length
+          ? qs.map((q) => ({question: q.name, answer: answerFor(q), position: q.position}))
+          : [{question: 'Notes', answer: notes, position: 0}];
         await calendly(env, '/invitees', {
           method: 'POST',
           body: JSON.stringify({
@@ -75,7 +91,7 @@ export function action({request, context}: Route.ActionArgs) {
             start_time: new Date(start).toISOString(),
             invitee: {name, email, timezone: validZone(tz) ? tz : timeZone(env)},
             ...(loc && {location: {kind: loc.kind, ...(loc.location && {location: loc.location})}}),
-            questions_and_answers: [{question: 'Notes', answer: notes, position: 0}],
+            questions_and_answers: qa,
           }),
         });
         return json(request, env, {ok: true});
