@@ -5,7 +5,9 @@ const ALLOWED_HEADERS = 'Content-Type, X-PH-Customer, X-PH-Timestamp, X-PH-Signa
 function allowedOrigin(request: Request, env: Env) {
   const origin = request.headers.get('Origin') ?? '';
   const list = (env.ALLOWED_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean);
-  return list.includes(origin) ? origin : '';
+  // Theme preview links (https://<id>.shopifypreview.com) change per share, so allow them by pattern.
+  const preview = /^https:\/\/[a-z0-9-]+\.shopifypreview\.com$/.test(origin);
+  return list.includes(origin) || preview ? origin : '';
 }
 
 export function corsHeaders(request: Request, env: Env) {
