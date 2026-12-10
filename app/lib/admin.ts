@@ -84,6 +84,7 @@ const PROFILE_QUERY = `
       orders(first: 20, sortKey: CREATED_AT, reverse: true) {
         nodes {
           id name createdAt displayFulfillmentStatus statusPageUrl
+          fulfillments(first: 3) { trackingInfo(first: 1) { number url company } }
           totalPriceSet { shopMoney { amount currencyCode } }
           lineItems(first: 3) { nodes { title variantTitle image { url(transform: {maxWidth: 200}) } } }
         }
