@@ -84,9 +84,10 @@ const PROFILE_QUERY = `
       orders(first: 20, sortKey: CREATED_AT, reverse: true) {
         nodes {
           id name createdAt displayFulfillmentStatus statusPageUrl
-          fulfillments(first: 3) { trackingInfo(first: 1) { number url company } }
+          shippingLine { title }
+          fulfillments(first: 3) { createdAt displayStatus deliveredAt estimatedDeliveryAt inTransitAt trackingInfo(first: 1) { number url company } }
           totalPriceSet { shopMoney { amount currencyCode } }
-          lineItems(first: 3) { nodes { title variantTitle image { url(transform: {maxWidth: 200}) } } }
+          lineItems(first: 3) { nodes { title variantTitle image { url(transform: {maxWidth: 200}) } product { onlineStoreUrl } } }
         }
       }
       sizes: metafield(namespace: "custom", key: "sizes") { value }
