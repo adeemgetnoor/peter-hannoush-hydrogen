@@ -19,6 +19,15 @@ export function storefrontOrigin(env: Env) {
   return (env.STOREFRONT_ORIGIN || `https://${env.PUBLIC_STORE_DOMAIN}`).replace(/\/$/, '');
 }
 
+export const SITE_COOKIE = 'ph_google_site';
+
+// The site the shopper started from (theme preview links included), if we trust it.
+export function trustedSite(env: Env, origin: string | null | undefined) {
+  if (!origin) return '';
+  const list = (env.ALLOWED_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean);
+  return list.includes(origin) || /^https:\/\/[a-z0-9-]+\.shopifypreview\.com$/.test(origin) ? origin : '';
+}
+
 // Only on-site paths; never Shopify's /account (that is Shopify's own login).
 export function safeReturn(path: string | null) {
   return path && path.startsWith('/') && !path.startsWith('//') && !path.startsWith('/account') ? path : DEFAULT_RETURN;

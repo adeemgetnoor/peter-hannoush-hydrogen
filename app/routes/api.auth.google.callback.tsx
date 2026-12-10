@@ -1,6 +1,7 @@
 import type {Route} from './+types/api.auth.google.callback';
 import {
   RETURN_COOKIE,
+  SITE_COOKIE,
   STATE_COOKIE,
   cookie,
   exchangeCode,
@@ -10,18 +11,21 @@ import {
   signSession,
   storefrontOrigin,
   toBase64Url,
+  trustedSite,
 } from '~/lib/google';
 
 function go(location: string) {
   const headers = new Headers({Location: location, 'Cache-Control': 'no-store'});
   headers.append('Set-Cookie', cookie(STATE_COOKIE, '', 0));
   headers.append('Set-Cookie', cookie(RETURN_COOKIE, '', 0));
+  headers.append('Set-Cookie', cookie(SITE_COOKIE, '', 0));
   return new Response(null, {status: 302, headers});
 }
 
 export async function loader({request, context}: Route.LoaderArgs) {
   const {env} = context;
-  const site = storefrontOrigin(env);
+  const jar0 = readCookies(request);
+  const site = trustedSite(env, jar0[SITE_COOKIE]) || storefrontOrigin(env);
   const fail = (code: string) => go(`${site}/pages/sign-in?google_error=${encodeURIComponent(code)}`);
   const url = new URL(request.url);
   const code = url.searchParams.get('code') ?? '';
