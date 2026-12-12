@@ -174,7 +174,7 @@ const MARKETING_UPDATE = `
 const ADDRESS_CREATE = `
   mutation CustomerAddressCreate($customerId: ID!, $address: MailingAddressInput!, $setAsDefault: Boolean) {
     customerAddressCreate(customerId: $customerId, address: $address, setAsDefault: $setAsDefault) {
-      customerAddress { id }
+      address { id }
       userErrors { field message }
     }
   }
@@ -183,7 +183,7 @@ const ADDRESS_CREATE = `
 const ADDRESS_UPDATE = `
   mutation CustomerAddressUpdate($customerId: ID!, $addressId: ID!, $address: MailingAddressInput!, $setAsDefault: Boolean) {
     customerAddressUpdate(customerId: $customerId, addressId: $addressId, address: $address, setAsDefault: $setAsDefault) {
-      customerAddress { id }
+      address { id }
       userErrors { field message }
     }
   }
@@ -469,10 +469,10 @@ export async function createCustomerAddress(
   setAsDefault = false,
 ) {
   const {data, error} = await adminQuery<{
-    customerAddressCreate: {customerAddress: {id: string} | null; userErrors: Array<{message: string}>};
+    customerAddressCreate: {address: {id: string} | null; userErrors: Array<{message: string}>};
   }>(env, ADDRESS_CREATE, {customerId, address, setAsDefault});
   return {
-    addressId: data?.customerAddressCreate.customerAddress?.id ?? null,
+    addressId: data?.customerAddressCreate.address?.id ?? null,
     error: error ?? data?.customerAddressCreate.userErrors[0]?.message ?? null,
   };
 }
@@ -485,7 +485,7 @@ export async function updateCustomerAddress(
   setAsDefault = false,
 ) {
   const {data, error} = await adminQuery<{
-    customerAddressUpdate: {customerAddress: {id: string} | null; userErrors: Array<{message: string}>};
+    customerAddressUpdate: {address: {id: string} | null; userErrors: Array<{message: string}>};
   }>(env, ADDRESS_UPDATE, {customerId, addressId, address, setAsDefault});
   return error ?? data?.customerAddressUpdate.userErrors[0]?.message ?? null;
 }

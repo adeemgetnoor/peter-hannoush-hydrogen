@@ -22,7 +22,7 @@ export async function loader({request, context}: Route.LoaderArgs) {
       : fallbackOrigin;
   const rawReturn = url.searchParams.get('return_to') ?? '/pages/account';
   const returnTo = rawReturn.startsWith('/') && !rawReturn.startsWith('//') ? rawReturn : '/pages/account';
-  const configured = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && origin);
+  const configured = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.PH_API_SECRET && origin);
   const state = configured ? await signToken(env, {origin, returnTo}, 600) : '';
   const googleUrl = configured
     ? `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({

@@ -6,7 +6,7 @@ export function loader({request, context}: Route.LoaderArgs) {
   return handle(request, env, {
     GET: () =>
       json(request, env, {
-        google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
+        google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.PH_API_SECRET),
         apple: false,
         recoverEmail: Boolean(env.RESEND_API_KEY),
       }),
