@@ -1,4 +1,5 @@
 import type {Route} from './+types/api.auth.google.callback';
+import {redirect} from 'react-router';
 import {encodeBase64Url, signCustomer, verifyToken} from '~/lib/auth.server';
 import {createCustomerRecord, findCustomerByEmail} from '~/lib/admin.server';
 
@@ -62,5 +63,5 @@ export async function loader({request, context}: Route.LoaderArgs) {
       })
     : null;
 
-  return Response.redirect(auth ? `${origin}${returnTo}#ph_auth=${encodeBase64Url(auth)}` : failUrl, 302);
+  return redirect(auth ? `${origin}${returnTo}#ph_auth=${encodeBase64Url(auth)}` : failUrl, 302);
 }

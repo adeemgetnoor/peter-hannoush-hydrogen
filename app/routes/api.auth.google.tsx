@@ -1,4 +1,5 @@
 import type {Route} from './+types/api.auth.google';
+import {redirect} from 'react-router';
 import {isAllowedOrigin, signToken} from '~/lib/auth.server';
 
 function parseOrigin(urlString: string | null) {
@@ -34,5 +35,5 @@ export async function loader({request, context}: Route.LoaderArgs) {
         prompt: 'select_account',
       }).toString()}`
     : `${origin || url.origin}/pages/sign-in?google_error=1`;
-  return Response.redirect(googleUrl, 302);
+  return redirect(googleUrl, 302);
 }
