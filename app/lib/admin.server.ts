@@ -1,19 +1,89 @@
 const API_VERSION = '2026-10';
 
 type AdminResult<T> = {data?: T; errors?: Array<{message: string}> | string};
+type AdminTokenResponse = {
+  access_token?: string;
+  expires_in?: number;
+  error?: string;
+  error_description?: string;
+};
+
+const adminTokenCache = new Map<string, {token: string; expiresAt: number}>();
+const adminTokenRequests = new Map<string, Promise<string>>();
+
+async function getAdminAccessToken(env: Env, storeDomain: string) {
+  const clientId = env.SHOPIFY_CLIENT_ID?.trim();
+  const clientSecret = env.SHOPIFY_CLIENT_SECRET?.trim();
+
+  if (clientId || clientSecret) {
+    if (!clientId || !clientSecret) {
+      const missing = [
+        !clientId && 'SHOPIFY_CLIENT_ID',
+        !clientSecret && 'SHOPIFY_CLIENT_SECRET',
+      ].filter(Boolean);
+      throw new Error(`Shopify Admin API is not configured: ${missing.join(', ')}.`);
+    }
+
+    const cacheKey = `${storeDomain}:${clientId}`;
+    const cached = adminTokenCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now() + 5 * 60 * 1000) return cached.token;
+
+    let tokenRequest = adminTokenRequests.get(cacheKey);
+    if (!tokenRequest) {
+      tokenRequest = (async () => {
+        const response = await fetch(`https://${storeDomain}/admin/oauth/access_token`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            client_id: clientId,
+            client_secret: clientSecret,
+            grant_type: 'client_credentials',
+          }),
+        });
+        const body = (await response.json().catch(() => ({}))) as AdminTokenResponse;
+        if (!response.ok || !body.access_token) {
+          throw new Error(
+            body.error_description ?? body.error ?? `Shopify token request failed (${response.status}).`,
+          );
+        }
+
+        const expiresIn = Number(body.expires_in);
+        if (!Number.isFinite(expiresIn) || expiresIn <= 0) {
+          throw new Error('Shopify token response did not include a valid expiration.');
+        }
+
+        adminTokenCache.set(cacheKey, {
+          token: body.access_token,
+          expiresAt: Date.now() + expiresIn * 1000,
+        });
+        return body.access_token;
+      })();
+      adminTokenRequests.set(cacheKey, tokenRequest);
+    }
+
+    try {
+      return await tokenRequest;
+    } finally {
+      if (adminTokenRequests.get(cacheKey) === tokenRequest) adminTokenRequests.delete(cacheKey);
+    }
+  }
+
+  const legacyToken = env.SHOPIFY_ADMIN_API_TOKEN?.trim();
+  if (legacyToken) return legacyToken;
+  throw new Error('Shopify Admin API is not configured: set SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET.');
+}
 
 export async function adminQuery<T>(env: Env, query: string, variables: Record<string, unknown>) {
   const storeDomain = env.PUBLIC_STORE_DOMAIN?.trim();
-  const accessToken = env.SHOPIFY_ADMIN_API_TOKEN?.trim();
+  if (!storeDomain) return {data: undefined, error: 'Shopify Admin API is not configured: PUBLIC_STORE_DOMAIN.'};
 
-  if (!storeDomain || !accessToken) {
-    const missingConfig = [
-      !storeDomain && 'PUBLIC_STORE_DOMAIN',
-      !accessToken && 'SHOPIFY_ADMIN_API_TOKEN',
-    ].filter(Boolean);
+  let accessToken: string;
+  try {
+    accessToken = await getAdminAccessToken(env, storeDomain);
+  } catch (error) {
     return {
       data: undefined,
-      error: `Shopify Admin API is not configured: ${missingConfig.join(', ')}.`,
+      error: error instanceof Error ? error.message : 'Could not obtain a Shopify Admin API access token.',
     };
   }
 
