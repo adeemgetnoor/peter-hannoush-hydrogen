@@ -5,7 +5,7 @@ const ALLOWED_HEADERS = 'Content-Type, X-PH-Customer, X-PH-Timestamp, X-PH-Signa
 function allowedOrigin(request: Request, env: Env) {
   const origin = request.headers.get('Origin') ?? '';
   const list = (env.ALLOWED_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean);
-  return list.includes(origin) ? origin : '';
+  return list.includes(origin) ? origin : list.includes('*') ? (origin || '*') : '';
 }
 
 export function corsHeaders(request: Request, env: Env) {
@@ -14,7 +14,7 @@ export function corsHeaders(request: Request, env: Env) {
     Vary: 'Origin',
     ...(origin && {
       'Access-Control-Allow-Origin': origin,
-      'Access-Control-Allow-Methods': 'GET, PUT, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
       'Access-Control-Allow-Headers': ALLOWED_HEADERS,
       'Access-Control-Max-Age': '86400',
     }),

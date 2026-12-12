@@ -10,5 +10,9 @@ declare global {
     SHOPIFY_ADMIN_API_TOKEN: string;
     PH_API_SECRET: string;
     ALLOWED_ORIGINS: string;
+    GOOGLE_CLIENT_ID?: string;
+    GOOGLE_CLIENT_SECRET?: string;
+    RESEND_API_KEY?: string;
+    RESEND_FROM_EMAIL?: string;
   }
 }
