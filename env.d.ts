@@ -10,6 +10,7 @@ declare global {
     SHOPIFY_CLIENT_ID?: string;
     SHOPIFY_CLIENT_SECRET?: string;
     SHOPIFY_ADMIN_API_TOKEN?: string;
+    OXYGEN_DEBUG_ERRORS?: string;
     PH_API_SECRET: string;
     ALLOWED_ORIGINS: string;
     GOOGLE_CLIENT_ID?: string;

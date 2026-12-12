@@ -53,3 +53,5 @@ Set `PUBLIC_STORE_DOMAIN` to the `.myshopify.com` domain for the store where the
 ## Google sign-in configuration
 
 Google sign-in requires `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `PH_API_SECRET` in the server environment. In the Google OAuth client, add the exact callback URL for each deployment, in the form `https://<hydrogen-host>/api/auth/google/callback`. Add each storefront origin that should receive the sign-in result to `ALLOWED_ORIGINS`.
+
+For temporary Google OAuth diagnostics, set `OXYGEN_DEBUG_ERRORS=true` only in a development environment. The `/api/auth/google` error response then includes the error name and message. Disable the flag after troubleshooting; never enable it in production.
