@@ -1,18 +1,34 @@
 const API_VERSION = '2026-10';
 
-type AdminResult<T> = {data?: T; errors?: Array<{message: string}>};
+type AdminResult<T> = {data?: T; errors?: Array<{message: string}> | string};
 
 export async function adminQuery<T>(env: Env, query: string, variables: Record<string, unknown>) {
-  const res = await fetch(`https://${env.PUBLIC_STORE_DOMAIN}/admin/api/${API_VERSION}/graphql.json`, {
+  const storeDomain = env.PUBLIC_STORE_DOMAIN?.trim();
+  const accessToken = env.SHOPIFY_ADMIN_API_TOKEN?.trim();
+
+  if (!storeDomain || !accessToken) {
+    const missingConfig = [
+      !storeDomain && 'PUBLIC_STORE_DOMAIN',
+      !accessToken && 'SHOPIFY_ADMIN_API_TOKEN',
+    ].filter(Boolean);
+    return {
+      data: undefined,
+      error: `Shopify Admin API is not configured: ${missingConfig.join(', ')}.`,
+    };
+  }
+
+  const res = await fetch(`https://${storeDomain}/admin/api/${API_VERSION}/graphql.json`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'X-Shopify-Access-Token': env.SHOPIFY_ADMIN_API_TOKEN,
+      'X-Shopify-Access-Token': accessToken,
     },
     body: JSON.stringify({query, variables}),
   });
   const body = (await res.json().catch(() => ({}))) as AdminResult<T>;
-  const error = body.errors?.[0]?.message ?? (res.ok ? null : `Admin API ${res.status}`);
+  const error =
+    (typeof body.errors === 'string' ? body.errors : body.errors?.[0]?.message) ??
+    (res.ok ? null : `Admin API ${res.status}`);
   return {data: body.data, error};
 }
 

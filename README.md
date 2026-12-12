@@ -43,3 +43,7 @@ npm run dev
 ## Setup for using Customer Account API (`/account` section)
 
 Follow step 1 and 2 of <https://shopify.dev/docs/custom-storefronts/building-with-the-customer-account-api/hydrogen#step-1-set-up-a-public-domain-for-local-development>
+
+## Admin API configuration
+
+The customer authentication and account API routes use `PUBLIC_STORE_DOMAIN` and `SHOPIFY_ADMIN_API_TOKEN` from the server environment. Set the domain to the `.myshopify.com` domain for the same store that issued the Admin API token. Configure both values locally in `.env` and separately in the deployed Hydrogen storefront's environment. The token must remain server-side; never expose or commit it. The app that issued it must be installed on that store and have the customer access required by these routes.
