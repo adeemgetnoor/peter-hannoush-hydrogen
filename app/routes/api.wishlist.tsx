@@ -1,7 +1,7 @@
 import type {Route} from './+types/api.wishlist';
-import {handle, json, readJson} from '~/lib/http';
-import {verifyCustomer} from '~/lib/auth';
-import {getCustomerFields, setCustomerFields} from '~/lib/admin';
+import {handle, json, readJson} from '~/lib/http.server';
+import {verifyCustomer} from '~/lib/auth.server';
+import {getCustomerFields, setCustomerFields} from '~/lib/admin.server';
 
 type Item = {handle: string; variant: number | null};
 

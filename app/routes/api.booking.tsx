@@ -1,7 +1,7 @@
 // POST /api/booking  {type, location, start, name, email, phone, kind, notes, timezone}
 // Books the slot in Calendly (Scheduling API: needs a paid Calendly plan).
 import type {Route} from './+types/api.booking';
-import {handle, json, readJson} from '~/lib/http';
+import {handle, json, readJson} from '~/lib/http.server';
 import {CalendlyError, calendly, eventTypeFor, timeZone} from '~/lib/calendly';
 
 type Body = {

@@ -1,5 +1,5 @@
 import type {Route} from './+types/api.products';
-import {handle, json} from '~/lib/http';
+import {handle, json} from '~/lib/http.server';
 
 const MAX = 60;
 const HANDLE = /^[a-z0-9][a-z0-9-]*$/i;
@@ -15,7 +15,7 @@ async function products(request: Request, context: Route.LoaderArgs['context']) 
     .filter((h) => HANDLE.test(h))
     .slice(0, MAX);
 
-  const products = await Promise.all(
+  const items = await Promise.all(
     handles.map((handle) =>
       context.storefront
         .query(PRODUCT_QUERY, {variables: {handle}, cache: context.storefront.CacheShort()})
@@ -24,7 +24,7 @@ async function products(request: Request, context: Route.LoaderArgs['context']) 
     ),
   );
 
-  return json(request, context.env, {products: products.filter(Boolean)}, 200, 'public, max-age=60');
+  return json(request, context.env, {products: items.filter(Boolean)}, 200, 'public, max-age=60');
 }
 
 export function action({request, context}: Route.ActionArgs) {

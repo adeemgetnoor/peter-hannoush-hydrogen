@@ -7,7 +7,7 @@ function allowedOrigin(request: Request, env: Env) {
   const list = (env.ALLOWED_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean);
   // Theme preview links (https://<id>.shopifypreview.com) change per share, so allow them by pattern.
   const preview = /^https:\/\/[a-z0-9-]+\.shopifypreview\.com$/.test(origin);
-  return list.includes(origin) || preview ? origin : '';
+  return list.includes(origin) || preview ? origin : list.includes('*') ? (origin || '*') : '';
 }
 
 export function corsHeaders(request: Request, env: Env) {
@@ -16,7 +16,7 @@ export function corsHeaders(request: Request, env: Env) {
     Vary: 'Origin',
     ...(origin && {
       'Access-Control-Allow-Origin': origin,
-      'Access-Control-Allow-Methods': 'GET, PUT, POST, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
       'Access-Control-Allow-Headers': ALLOWED_HEADERS,
       'Access-Control-Max-Age': '86400',
     }),

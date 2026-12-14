@@ -1,7 +1,7 @@
 // GET /api/calendly-events -> every active Calendly event type in the organization.
 // Temporary setup helper: used once to build CALENDLY_EVENT_TYPES. Remove after setup.
 import type {Route} from './+types/api.calendly-events';
-import {handle, json} from '~/lib/http';
+import {handle, json} from '~/lib/http.server';
 import {calendly} from '~/lib/calendly';
 
 type Me = {resource: {uri: string; current_organization: string}};

@@ -1,53 +1,67 @@
 import type {Route} from './+types/api.auth.google.callback';
-import {
-  RETURN_COOKIE,
-  SITE_COOKIE,
-  STATE_COOKIE,
-  cookie,
-  exchangeCode,
-  findOrCreateCustomer,
-  readCookies,
-  safeReturn,
-  signSession,
-  storefrontOrigin,
-  toBase64Url,
-  trustedSite,
-} from '~/lib/google';
+import {redirect} from 'react-router';
+import {encodeBase64Url, signCustomer, verifyToken} from '~/lib/auth.server';
+import {createCustomerRecord, findCustomerByEmail} from '~/lib/admin.server';
 
-function go(location: string) {
-  const headers = new Headers({Location: location, 'Cache-Control': 'no-store'});
-  headers.append('Set-Cookie', cookie(STATE_COOKIE, '', 0));
-  headers.append('Set-Cookie', cookie(RETURN_COOKIE, '', 0));
-  headers.append('Set-Cookie', cookie(SITE_COOKIE, '', 0));
-  return new Response(null, {status: 302, headers});
-}
+type GoogleToken = {access_token?: string};
+type GoogleUser = {email?: string; email_verified?: boolean; given_name?: string; family_name?: string; name?: string};
 
 export async function loader({request, context}: Route.LoaderArgs) {
   const {env} = context;
-  const jar0 = readCookies(request);
-  const site = trustedSite(env, jar0[SITE_COOKIE]) || storefrontOrigin(env);
-  const fail = (code: string) => go(`${site}/pages/sign-in?google_error=${encodeURIComponent(code)}`);
   const url = new URL(request.url);
   const code = url.searchParams.get('code') ?? '';
   const state = url.searchParams.get('state') ?? '';
-  const jar = readCookies(request);
+  const verifiedState = state ? await verifyToken<{origin: string; returnTo: string}>(env, state) : null;
+  const fallbackOrigin = (env.ALLOWED_ORIGINS ?? '').split(',').map((o) => o.trim()).filter((o) => o && o !== '*')[0] ?? url.origin;
+  const origin = verifiedState?.origin || fallbackOrigin;
+  const returnTo = verifiedState?.returnTo || '/pages/account';
+  const failUrl = `${origin}/pages/sign-in?google_error=1`;
 
-  if (url.searchParams.get('error')) return fail(url.searchParams.get('error') ?? 'cancelled');
-  if (!code || !state || state !== jar[STATE_COOKIE]) return fail('invalid_state');
+  const tokenData =
+    code && verifiedState && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+      ? await fetch('https://oauth2.googleapis.com/token', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+          body: new URLSearchParams({
+            code,
+            client_id: env.GOOGLE_CLIENT_ID,
+            client_secret: env.GOOGLE_CLIENT_SECRET,
+            redirect_uri: `${url.origin}/api/auth/google/callback`,
+            grant_type: 'authorization_code',
+          }),
+        })
+          .then((r) => (r.ok ? (r.json() as Promise<GoogleToken>) : null))
+          .catch(() => null)
+      : null;
 
-  try {
-    const identity = await exchangeCode(env, request, code);
-    if (!identity) return fail('google_verification_failed');
-    const customer = await findOrCreateCustomer(env, identity);
-    if (!customer) return fail('customer_failed');
-    const session = await signSession(env, customer.id);
-    const payload = toBase64Url({
-      ...session,
-      email: identity.email,
-      first: customer.firstName || identity.given_name || '',
-    });
-    return go(`${site}${safeReturn(jar[RETURN_COOKIE] ?? null)}#ph_auth=${payload}`);
-  } catch {
-    return fail('google_login_failed');
-  }
+  const user = tokenData?.access_token
+    ? await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+        headers: {Authorization: `Bearer ${tokenData.access_token}`},
+      })
+        .then((r) => (r.ok ? (r.json() as Promise<GoogleUser>) : null))
+        .catch(() => null)
+    : null;
+
+  const email = user?.email && user?.email_verified ? user.email.trim().toLowerCase() : '';
+  const found = email ? await findCustomerByEmail(env, email) : null;
+  const existing = found?.customer ?? null;
+  const created =
+    email && !existing && !found?.error
+      ? await createCustomerRecord(env, {
+          firstName: user?.given_name ?? user?.name?.split(' ')[0] ?? 'Customer',
+          lastName: user?.family_name ?? user?.name?.split(' ').slice(1).join(' ') ?? '',
+          email,
+        })
+      : null;
+  const customer = existing ?? created?.customer ?? null;
+  const auth = customer
+    ? await signCustomer(env, {
+        id: customer.id,
+        first: customer.firstName ?? user?.given_name ?? '',
+        last: customer.lastName ?? user?.family_name ?? '',
+        email: customer.defaultEmailAddress?.emailAddress ?? email,
+      })
+    : null;
+
+  return redirect(auth ? `${origin}${returnTo}#ph_auth=${encodeBase64Url(auth)}` : failUrl, 302);
 }
