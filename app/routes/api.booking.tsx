@@ -52,11 +52,12 @@ export function action({request, context}: Route.ActionArgs) {
       if (!eventType) return json(request, env, {error: 'Unknown location'}, 400);
 
       const tz = clean(b.timezone, 60);
+      const description = clean(b.notes, 2000);
       const notes = [
         `What are we making: ${clean(b.kind, 100)}`,
         type === 'store' ? `Location: ${location}` : 'On video',
         phone && `Phone: ${phone}`,
-        b.notes && `Idea: ${clean(b.notes, 2000)}`,
+        b.notes && `Description: ${clean(b.notes, 2000)}`,
       ]
         .filter(Boolean)
         .join('\n');
@@ -78,8 +79,19 @@ export function action({request, context}: Route.ActionArgs) {
         const answerFor = (q: {name: string; type: string; answer_choices?: string[]}) => {
           const n = q.name.toLowerCase();
           if (q.type === 'phone_number' || /phone|mobile|cell/.test(n)) return phone || 'Not given';
-          if (q.answer_choices?.length) return q.answer_choices[0];
-          return notes;
+          if (q.answer_choices?.length) {
+            // Pick the choice that matches what the customer chose on the site (e.g. "Engagement ring" -> "Engagement").
+            const kind = clean(b.kind, 100).toLowerCase();
+            const words = kind.split(/\W+/).filter((w) => w.length > 2);
+            const hit =
+              q.answer_choices.find((c) => c.toLowerCase() === kind) ??
+              q.answer_choices.find((c) => words.some((w) => c.toLowerCase().includes(w))) ??
+              q.answer_choices.find((c) => /other|else/i.test(c));
+            return hit ?? q.answer_choices[0];
+          }
+          // Free-text question ("Description"): only the description the customer typed. Kind, location and phone
+          // already show elsewhere on the booking. Never blank, in case the question is set as required.
+          return description || 'Not given';
         };
         const qa = qs.length
           ? qs.map((q) => ({question: q.name, answer: answerFor(q), position: q.position}))
