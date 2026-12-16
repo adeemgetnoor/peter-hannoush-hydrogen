@@ -2,9 +2,11 @@
 // Books the slot in Calendly (Scheduling API: needs a paid Calendly plan).
 import type {Route} from './+types/api.booking';
 import {handle, json, readJson} from '~/lib/http.server';
+import {verifyRecaptcha} from '~/lib/recaptcha';
 import {CalendlyError, calendly, eventTypeFor, timeZone} from '~/lib/calendly';
 
 type Body = {
+  recaptchaToken: string;
   type: string;
   location: string;
   start: string;
@@ -38,6 +40,8 @@ export function action({request, context}: Route.ActionArgs) {
   return handle(request, env, {
     POST: async () => {
       const b = await readJson<Body>(request);
+      const captchaStatus = await verifyRecaptcha(request, env, b.recaptchaToken, 'booking');
+      if (captchaStatus) return json(request, env, {error: captchaStatus === 503 ? 'Verification is unavailable. Please try again shortly.' : 'Verification failed. Please try again.'}, captchaStatus);
       const type = b.type === 'virtual' ? 'virtual' : 'store';
       const location = clean(b.location, 100);
       const name = clean(b.name, 100);
