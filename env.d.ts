@@ -14,7 +14,6 @@ declare global {
     CALENDLY_TOKEN?: string;
     CALENDLY_EVENT_TYPES?: string;
     CALENDLY_TIMEZONE?: string;
-    RECAPTCHA_SECRET_KEY?: string;
     PH_API_SECRET: string;
     ALLOWED_ORIGINS: string;
     GOOGLE_CLIENT_ID?: string;

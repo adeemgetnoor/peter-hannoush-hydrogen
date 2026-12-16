@@ -14,28 +14,9 @@ type Body = {
   kind: string;
   notes: string;
   timezone: string;
-  captcha?: string;
 };
 
 const clean = (v: unknown, max = 200) => String(v ?? '').trim().slice(0, max);
-
-// Google reCAPTCHA v2: checked only when RECAPTCHA_SECRET_KEY is set.
-async function humanCheck(secret: string | undefined, token: unknown, request: Request) {
-  if (!secret) return true;
-  const response = clean(token, 4000);
-  if (!response) return false;
-  const form = new URLSearchParams({secret, response});
-  const ip = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim();
-  if (ip) form.set('remoteip', ip);
-  try {
-    const r = await fetch('https://www.google.com/recaptcha/api/siteverify', {method: 'POST', body: form});
-    const j = (await r.json()) as {success?: boolean};
-    return j.success === true;
-  } catch (e) {
-    console.error('recaptcha', e);
-    return false;
-  }
-}
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function validZone(tz: string) {
@@ -57,8 +38,6 @@ export function action({request, context}: Route.ActionArgs) {
   return handle(request, env, {
     POST: async () => {
       const b = await readJson<Body>(request);
-      if (!(await humanCheck(env.RECAPTCHA_SECRET_KEY, b.captcha, request)))
-        return json(request, env, {error: 'Please tick "I\'m not a robot" and try again.', captcha: true}, 400);
       const type = b.type === 'virtual' ? 'virtual' : 'store';
       const location = clean(b.location, 100);
       const name = clean(b.name, 100);
