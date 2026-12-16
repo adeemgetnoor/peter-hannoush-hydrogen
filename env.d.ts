@@ -21,6 +21,7 @@ declare global {
     RESEND_API_KEY?: string;
     RESEND_FROM_EMAIL?: string;
     CRON_SECRET?: string;
+    CAREERS_TO_EMAIL?: string;
     DATE_REMINDER_DAYS?: string;
     DATE_REMINDER_SHOP_URL?: string;
   }
