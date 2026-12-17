@@ -1,15 +1,18 @@
 // POST /api/cron/date-reminders  (header X-Cron-Secret: <CRON_SECRET>)
 // Run once a day by an outside scheduler (Shopify Flow "Send HTTP request" or a GitHub Actions cron).
-// Emails each customer whose saved important date (customer metafield custom.dates, lines like
-// "Anniversary: October 14") falls DATE_REMINDER_DAYS days from today (default 14), once per date per year.
+// For each customer whose saved important date (customer metafield custom.dates, lines like
+// "Anniversary: October 14") falls DATE_REMINDER_DAYS days from today (default 21, "three weeks ahead"),
+// sends a "Date Reminder" event to Klaviyo once per date per year. A Klaviyo flow triggered by that
+// metric sends the email, so the copy and design live in Klaviyo.
 //
-// Env: CRON_SECRET (required), RESEND_API_KEY, RESEND_FROM_EMAIL, DATE_REMINDER_DAYS, DATE_REMINDER_SHOP_URL,
+// Env: CRON_SECRET (required), KLAVIYO_PRIVATE_KEY, DATE_REMINDER_DAYS, DATE_REMINDER_SHOP_URL,
 //      CALENDLY_TIMEZONE (day boundaries; default America/New_York).
 // Add ?dry=1 to list who would be emailed without sending anything.
 import type {Route} from './+types/api.cron.date-reminders';
 import {json} from '~/lib/http.server';
 import {adminQuery, setCustomerFields} from '~/lib/admin.server';
 import {timeZone} from '~/lib/calendly';
+import {trackEvent} from '~/lib/klaviyo.server';
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 
@@ -65,43 +68,13 @@ function targetDate(days: number, tz: string) {
   return {year: Number(p.year), month: Number(p.month) - 1, day: Number(p.day)};
 }
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]!);
-
-function emailHtml(name: string, label: string, when: string, days: number, shop: string) {
-  const occasion = label ? esc(label) : 'Your date';
-  return `<!doctype html><html><body style="margin:0;background:#f6f3ee;font-family:Georgia,serif;color:#1c2a44">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:40px 16px">
-  <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;padding:40px">
-  <tr><td style="font:12px/1.6 Arial,sans-serif;letter-spacing:2px;text-transform:uppercase;color:#b08d57">A note from Peter Hannoush</td></tr>
-  <tr><td style="padding-top:16px;font-size:28px;line-height:1.25">${occasion} is ${days} days away.</td></tr>
-  <tr><td style="padding-top:16px;font:15px/1.7 Arial,sans-serif;color:#444">${name ? `Hi ${esc(name)}, ` : ''}you asked us to remind you about ${label ? esc(label.toLowerCase()) : 'this date'} on ${esc(when)}. There is still time to find something meaningful, or to have a piece made or engraved.</td></tr>
-  <tr><td style="padding-top:28px"><a href="${shop}/collections/holiday-edit" style="display:inline-block;background:#1c2a44;color:#fff;text-decoration:none;font:12px Arial,sans-serif;letter-spacing:2px;text-transform:uppercase;padding:14px 22px">Find a gift</a>
-  &nbsp; <a href="${shop}/pages/appointments" style="display:inline-block;color:#1c2a44;font:12px Arial,sans-serif;letter-spacing:2px;text-transform:uppercase;padding:14px 8px">Book an appointment</a></td></tr>
-  <tr><td style="padding-top:32px;font:12px/1.6 Arial,sans-serif;color:#888">You are receiving this because you saved this date in your Peter Hannoush account. To stop these reminders, remove the date from Profile &amp; Dates in your account.</td></tr>
-  </table></td></tr></table></body></html>`;
-}
-
-async function send(env: Env, to: string, subject: string, html: string) {
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json', Authorization: `Bearer ${env.RESEND_API_KEY}`},
-    body: JSON.stringify({
-      from: env.RESEND_FROM_EMAIL ?? 'Peter Hannoush Jewelers <onboarding@resend.dev>',
-      to: [to],
-      subject,
-      html,
-    }),
-  });
-  return res.ok;
-}
-
 async function run(request: Request, env: Env) {
   const secret = env.CRON_SECRET ?? '';
   if (!secret || request.headers.get('X-Cron-Secret') !== secret) return json(request, env, {error: 'Unauthorized'}, 401);
   const dry = new URL(request.url).searchParams.get('dry') === '1';
-  if (!dry && !env.RESEND_API_KEY) return json(request, env, {error: 'RESEND_API_KEY is not set.'}, 500);
+  if (!dry && !env.KLAVIYO_PRIVATE_KEY) return json(request, env, {error: 'KLAVIYO_PRIVATE_KEY is not set.'}, 500);
 
-  const days = Math.max(1, Number(env.DATE_REMINDER_DAYS) || 14);
+  const days = Math.max(1, Number(env.DATE_REMINDER_DAYS) || 21);
   const tz = timeZone(env);
   const shop = (env.DATE_REMINDER_SHOP_URL || `https://${env.PUBLIC_STORE_DOMAIN}`).replace(/\/$/, '');
   const target = targetDate(days, tz);
@@ -130,8 +103,22 @@ async function run(request: Request, env: Env) {
       for (const d of due) {
         const key = `${target.year}|${d.text.toLowerCase()}`;
         if (log.includes(key)) continue;
-        const subject = `${d.label || 'Your date'} is ${days} days away`;
-        const ok = dry ? true : await send(env, email, subject, emailHtml(c.firstName ?? '', d.label, whenText, days, shop));
+        const ok = dry
+          ? true
+          : await trackEvent(
+              env,
+              'Date Reminder',
+              {email, firstName: c.firstName},
+              {
+                occasion: d.label || 'Your date',
+                date: whenText,
+                days_away: days,
+                gift_url: `${shop}/collections/holiday-edit`,
+                appointment_url: `${shop}/pages/appointments`,
+                account_url: `${shop}/pages/account`,
+              },
+              `${c.id}|${key}`,
+            );
         out.push({customer: email, date: d.text, sent: ok && !dry});
         if (ok && !dry) {
           log.push(key);
