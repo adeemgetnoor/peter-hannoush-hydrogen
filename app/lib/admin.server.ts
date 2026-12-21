@@ -130,6 +130,7 @@ const CUSTOMER_BY_EMAIL_QUERY = `
         lastName
         defaultEmailAddress { emailAddress marketingState }
         passwordHash: metafield(namespace: "ph_auth", key: "password_hash") { value }
+        failedLogins: metafield(namespace: "ph_auth", key: "failed_logins") { value }
       }
     }
   }
@@ -320,6 +321,7 @@ export type CustomerAuthRecord = {
   lastName: string | null;
   defaultEmailAddress: {emailAddress: string; marketingState: string} | null;
   passwordHash: Value;
+  failedLogins?: Value;
 };
 
 export type AddressInput = {

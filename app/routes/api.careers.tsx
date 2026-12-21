@@ -6,6 +6,7 @@
 import type {Route} from './+types/api.careers';
 import {handle, json, readJson} from '~/lib/http.server';
 import {trackEvent} from '~/lib/klaviyo.server';
+import {isRateLimited} from '~/lib/rate-limit.server';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_FIELDS = 200;
@@ -36,6 +37,9 @@ export function action({request, context}: Route.ActionArgs) {
   const {env} = context;
   return handle(request, env, {
     POST: async () => {
+      if (await isRateLimited(request, 'careers', 3, 3600)) {
+        return json(request, env, {error: 'Too many requests. Please wait a few minutes and try again.'}, 429);
+      }
       const b = await readJson<Body>(request);
       // Bots: a filled honeypot, or a form "completed" in under 20 seconds. Pretend success.
       const started = Number(b.startedAt) || 0;
