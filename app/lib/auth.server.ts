@@ -1,6 +1,18 @@
+import {adminQuery} from '~/lib/admin.server';
+
 const MAX_AGE_SECONDS = 60 * 60 * 12;
 const RESET_AGE_SECONDS = 60 * 60;
 const PBKDF2_ITERATIONS = 100000;
+export const MIN_PASSWORD_LENGTH = 8;
+
+const VALID_AFTER_QUERY = `
+  query CustomerValidAfter($id: ID!) {
+    customer(id: $id) {
+      id
+      validAfter: metafield(namespace: "ph_auth", key: "valid_after") { value }
+    }
+  }
+`;
 
 function toHex(bytes: Uint8Array) {
   return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -46,7 +58,32 @@ export async function verifyCustomer(request: Request, env: Env): Promise<string
   const age = Math.floor(Date.now() / 1000) - Number(ts);
   const wellFormed = /^\d+$/.test(id) && /^\d+$/.test(ts) && age >= -300 && age <= MAX_AGE_SECONDS && !!env.PH_API_SECRET;
   const expected = wellFormed ? await hmacHex(env.PH_API_SECRET, `${id}:${ts}`) : '';
-  return wellFormed && safeEqual(expected, signature) ? `gid://shopify/Customer/${id}` : null;
+  if (!wellFormed || !safeEqual(expected, signature)) return null;
+  const gid = `gid://shopify/Customer/${id}`;
+  // Tokens signed before the last password change or reset are no longer accepted. Fails closed.
+  const {data, error} = await adminQuery<{customer: {id: string; validAfter: {value: string} | null} | null}>(
+    env,
+    VALID_AFTER_QUERY,
+    {id: gid},
+  );
+  if (error || !data?.customer) return null;
+  const validAfter = Number(data.customer.validAfter?.value ?? 0) || 0;
+  return Number(ts) >= validAfter ? gid : null;
+}
+
+/** Metafield that revokes every sign-in token issued before now. Add it to any password change. */
+export function revokeSessionsField() {
+  return {
+    namespace: 'ph_auth',
+    key: 'valid_after',
+    type: 'single_line_text_field',
+    value: String(Math.floor(Date.now() / 1000)),
+  };
+}
+
+/** Short fingerprint of the stored password hash. A reset token carries it, so it stops working once the password changes. */
+export async function passwordFingerprint(env: Env, storedHash: string | null | undefined) {
+  return (await hmacHex(env.PH_API_SECRET, `pv:${storedHash ?? ''}`)).slice(0, 16);
 }
 
 export async function signCustomer(
@@ -123,5 +160,6 @@ function parseTokenJson<T>(encoded: string): T | null {
 
 export function isAllowedOrigin(origin: string, env: Env) {
   const list = (env.ALLOWED_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean);
-  return list.includes(origin) || list.includes('*');
+  // Exact origins only: '*' must never let an arbitrary site receive sign-in tokens or reset links.
+  return Boolean(origin) && origin !== '*' && list.includes(origin);
 }

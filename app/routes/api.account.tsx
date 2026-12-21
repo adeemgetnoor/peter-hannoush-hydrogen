@@ -1,6 +1,13 @@
 import type {Route} from './+types/api.account';
 import {handle, json, readJson} from '~/lib/http.server';
-import {hashPassword, verifyCustomer, verifyPassword} from '~/lib/auth.server';
+import {
+  MIN_PASSWORD_LENGTH,
+  hashPassword,
+  revokeSessionsField,
+  signCustomer,
+  verifyCustomer,
+  verifyPassword,
+} from '~/lib/auth.server';
 import {
   adminQuery,
   getCustomerFields,
@@ -60,7 +67,7 @@ type AccountBody = {
 async function resolvePasswordField(env: Env, id: string, body: Partial<AccountBody>) {
   const next = typeof body.password === 'string' ? body.password : '';
   const hasNext = next.length > 0;
-  const tooShort = hasNext && next.length < 6;
+  const tooShort = hasNext && next.length < MIN_PASSWORD_LENGTH;
   const existing = hasNext && !tooShort
     ? await adminQuery<{customer: {passwordHash: {value: string} | null} | null}>(env, PASSWORD_HASH_QUERY, {id})
     : null;
@@ -68,10 +75,13 @@ async function resolvePasswordField(env: Env, id: string, body: Partial<AccountB
   const currentOk = !storedHash || (typeof body.currentPassword === 'string' && (await verifyPassword(body.currentPassword, storedHash)));
   const field: FieldInput[] =
     hasNext && !tooShort && currentOk
-      ? [{namespace: 'ph_auth', key: 'password_hash', type: 'single_line_text_field', value: await hashPassword(next)}]
+      ? [
+          {namespace: 'ph_auth', key: 'password_hash', type: 'single_line_text_field', value: await hashPassword(next)},
+          revokeSessionsField(),
+        ]
       : [];
   const error = tooShort
-    ? 'Password must be at least 6 characters.'
+    ? `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`
     : hasNext && !currentOk
       ? 'Current password is incorrect.'
       : null;
@@ -122,11 +132,26 @@ export function action({request, context}: Route.ActionArgs) {
           profileErr ??
           fieldsErr;
         const full = error ? null : await getFullCustomer(env, id);
+        // A password change revokes every earlier sign-in token, this one included: hand back a fresh one.
+        const fullCustomer = full?.customer as
+          | {firstName?: string; lastName?: string; defaultEmailAddress?: {emailAddress?: string}}
+          | null
+          | undefined;
+        const auth =
+          !error && passwordCheck.field.length
+            ? await signCustomer(env, {
+                id,
+                first: fullCustomer?.firstName ?? '',
+                last: fullCustomer?.lastName ?? '',
+                email: fullCustomer?.defaultEmailAddress?.emailAddress ?? '',
+              })
+            : null;
         return error
           ? json(request, env, {error}, passwordCheck.error || nothing ? 400 : 502)
           : json(request, env, {
               ok: true,
               customer: full?.customer ?? null,
+              ...(auth ? {auth} : {}),
               ...Object.fromEntries(textUpdates.map((u) => [u.key, u.value])),
             });
       }),
