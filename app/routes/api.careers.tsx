@@ -1,5 +1,5 @@
 // POST /api/careers  {fields: [[label, value], ...], email, name, website (honeypot), startedAt}
-// Sends a Klaviyo 'Careers Application Submitted' event on the applicant's profile. In Klaviyo, a flow
+// Sends a Klaviyo 'Career Application Submitted' event on the applicant's profile. In Klaviyo, a flow
 // triggered by that metric emails the applicant a confirmation, and an Internal Alert in the flow emails HR
 // the full application ({{ event.fields_html|safe }}). Recipients and copy are edited in Klaviyo.
 // Env: KLAVIYO_PRIVATE_KEY.
@@ -60,7 +60,7 @@ export function action({request, context}: Route.ActionArgs) {
       const first = name.split(' ')[0] ?? '';
       const ok = await trackEvent(
         env,
-        'Careers Application Submitted',
+        'Career Application Submitted',
         {email, firstName: first},
         {
           applicant_name: name,
