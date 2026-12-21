@@ -23,7 +23,6 @@ declare global {
     GOOGLE_CLIENT_ID?: string;
     GOOGLE_CLIENT_SECRET?: string;
     KLAVIYO_PRIVATE_KEY?: string;
-    RECOVER_DEBUG?: string;
     CRON_SECRET?: string;
     DATE_REMINDER_DAYS?: string;
     DATE_REMINDER_SHOP_URL?: string;

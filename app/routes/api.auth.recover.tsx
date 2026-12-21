@@ -84,19 +84,6 @@ export function action({request, context}: Route.ActionArgs) {
         : json(request, env, {
             ok: true,
             message: 'If an account matches that email, we have sent a link to reset your password.',
-            // Temporary troubleshooting: set RECOVER_DEBUG=true in the Hydrogen env to see what happened.
-            // Remove it afterwards, because it reveals whether an account exists.
-            ...(env.RECOVER_DEBUG === 'true'
-              ? {
-                  debug: {
-                    klaviyoKeySet: Boolean(env.KLAVIYO_PRIVATE_KEY),
-                    customerFound: Boolean(found?.customer),
-                    resetPageBase: base || null,
-                    klaviyoEventAccepted: canSend ? !sendErr : null,
-                    usedStorefrontFallback: Boolean(storefrontRes),
-                  },
-                }
-              : {}),
           });
     },
   });
