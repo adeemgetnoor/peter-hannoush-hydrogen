@@ -8,7 +8,7 @@ export function loader({request, context}: Route.LoaderArgs) {
       json(request, env, {
         google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.PH_API_SECRET),
         apple: false,
-        recoverEmail: Boolean(env.RESEND_API_KEY),
+        recoverEmail: Boolean(env.KLAVIYO_PRIVATE_KEY),
       }),
   });
 }
