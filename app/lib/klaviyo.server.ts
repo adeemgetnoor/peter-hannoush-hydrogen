@@ -34,5 +34,10 @@ export async function trackEvent(
       },
     }),
   });
+  if (!res.ok) {
+    // Klaviyo's reason (bad key, missing scope, invalid email). No key or profile data is logged.
+    const detail = await res.text().catch(() => '');
+    console.error(`[klaviyo] ${metric} event rejected: ${res.status} ${detail.slice(0, 300)}`);
+  }
   return res.ok;
 }

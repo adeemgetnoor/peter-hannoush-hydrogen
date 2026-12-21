@@ -18,7 +18,16 @@ function safeRedirectBase(raw: unknown, env: Env) {
   const str = typeof raw === 'string' ? raw.trim() : '';
   try {
     const parsed = new URL(str);
-    return isAllowedOrigin(parsed.origin, env) ? parsed.origin + parsed.pathname : '';
+    if (isAllowedOrigin(parsed.origin, env)) return parsed.origin + parsed.pathname;
+    // Requests from a page whose origin is not allowed (theme previews, a new domain) used to send nothing
+    // while still answering "ok". Send the link to the same path on the main allowed origin instead.
+    const main = (env.ALLOWED_ORIGINS ?? '').split(',').map((o) => o.trim()).find((o) => o && o !== '*');
+    if (main) {
+      console.warn('[recover] redirect origin not allowed, using main origin', parsed.origin, '->', main);
+      return main.replace(/\/$/, '') + parsed.pathname;
+    }
+    console.warn('[recover] redirect origin not allowed and ALLOWED_ORIGINS has no fallback', parsed.origin);
+    return '';
   } catch {
     return '';
   }
@@ -26,7 +35,11 @@ function safeRedirectBase(raw: unknown, env: Env) {
 
 // Klaviyo flow 'Password Reset Requested' sends the email; use {{ event.reset_url }} for the link.
 async function sendResetEvent(env: Env, email: string, firstName: string | null | undefined, resetUrl: string) {
-  const ok = await trackEvent(env, 'Password Reset Requested', {email, firstName}, {reset_url: resetUrl, expires_in_minutes: 60}).catch(() => false);
+  const ok = await trackEvent(env, 'Password Reset Requested', {email, firstName}, {reset_url: resetUrl, expires_in_minutes: 60}).catch((e) => {
+    console.error('[recover] Klaviyo request failed', e instanceof Error ? e.message : e);
+    return false;
+  });
+  if (!ok) console.error('[recover] Klaviyo rejected the Password Reset Requested event');
   return ok ? null : 'Could not send reset email. Please try again.';
 }
 
@@ -44,6 +57,10 @@ export function action({request, context}: Route.ActionArgs) {
       const found = valid ? await findCustomerByEmail(env, email) : null;
       const base = safeRedirectBase(body.redirectUrl, env);
       const canSend = Boolean(env.KLAVIYO_PRIVATE_KEY && base && found?.customer);
+      // Why nothing was sent, for the server logs only. The response stays the same so it never reveals whether an account exists.
+      if (valid && !canSend) {
+        console.warn('[recover] no reset email sent:', !env.KLAVIYO_PRIVATE_KEY ? 'KLAVIYO_PRIVATE_KEY not set' : !base ? 'no usable reset page URL' : 'no customer with that email');
+      }
       const token = canSend
         ? await signToken(env, {id: numericCustomerId(found!.customer!.id), email}, 3600)
         : '';
