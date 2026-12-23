@@ -1,6 +1,7 @@
 import type {Route} from './+types/api.auth.register';
 import {handle, json, readJson} from '~/lib/http.server';
-import {hashPassword, signCustomer} from '~/lib/auth.server';
+import {MIN_PASSWORD_LENGTH, hashPassword, signCustomer} from '~/lib/auth.server';
+import {isRateLimited} from '~/lib/rate-limit.server';
 import {createCustomerRecord, findCustomerByEmail} from '~/lib/admin.server';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -13,6 +14,9 @@ export function action({request, context}: Route.ActionArgs) {
   const {env} = context;
   return handle(request, env, {
     POST: async () => {
+      if (await isRateLimited(request, 'register', 10, 600)) {
+        return json(request, env, {error: 'Too many requests. Please wait a few minutes and try again.'}, 429);
+      }
       const body = await readJson<{
         firstName?: unknown;
         lastName?: unknown;
@@ -29,8 +33,8 @@ export function action({request, context}: Route.ActionArgs) {
           ? 'First and last name are required.'
           : !EMAIL_RE.test(email)
             ? 'Please enter a valid email address.'
-            : password.length < 6
-              ? 'Password must be at least 6 characters.'
+            : password.length < MIN_PASSWORD_LENGTH
+              ? `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`
               : null;
 
       const existing = validationError ? null : await findCustomerByEmail(env, email);

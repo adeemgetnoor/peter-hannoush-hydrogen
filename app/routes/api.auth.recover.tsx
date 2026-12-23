@@ -1,6 +1,7 @@
 import type {Route} from './+types/api.auth.recover';
 import {handle, json, readJson} from '~/lib/http.server';
-import {isAllowedOrigin, numericCustomerId, signToken} from '~/lib/auth.server';
+import {isAllowedOrigin, numericCustomerId, passwordFingerprint, signToken} from '~/lib/auth.server';
+import {isRateLimited} from '~/lib/rate-limit.server';
 import {findCustomerByEmail} from '~/lib/admin.server';
 import {trackEvent} from '~/lib/klaviyo.server';
 
@@ -51,6 +52,9 @@ export function action({request, context}: Route.ActionArgs) {
   const {env} = context;
   return handle(request, env, {
     POST: async () => {
+      if (await isRateLimited(request, 'recover', 5, 600)) {
+        return json(request, env, {error: 'Too many requests. Please wait a few minutes and try again.'}, 429);
+      }
       const body = await readJson<{email?: unknown; redirectUrl?: unknown}>(request);
       const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
       const valid = EMAIL_RE.test(email);
@@ -62,7 +66,16 @@ export function action({request, context}: Route.ActionArgs) {
         console.warn('[recover] no reset email sent:', !env.KLAVIYO_PRIVATE_KEY ? 'KLAVIYO_PRIVATE_KEY not set' : !base ? 'no usable reset page URL' : 'no customer with that email');
       }
       const token = canSend
-        ? await signToken(env, {id: numericCustomerId(found!.customer!.id), email}, 3600)
+        ? await signToken(
+            env,
+            {
+              id: numericCustomerId(found!.customer!.id),
+              email,
+              purpose: 'reset',
+              pv: await passwordFingerprint(env, found!.customer!.passwordHash?.value),
+            },
+            3600,
+          )
         : '';
       const sendErr = canSend
         ? await sendResetEvent(env, email, found!.customer!.firstName, `${base}?token=${encodeURIComponent(token)}`)

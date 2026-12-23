@@ -1,6 +1,7 @@
 import type {Route} from './+types/api.auth.lookup';
 import {handle, json, readJson} from '~/lib/http.server';
 import {findCustomerByEmail} from '~/lib/admin.server';
+import {isRateLimited} from '~/lib/rate-limit.server';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -12,6 +13,9 @@ export function action({request, context}: Route.ActionArgs) {
   const {env} = context;
   return handle(request, env, {
     POST: async () => {
+      if (await isRateLimited(request, 'lookup', 20, 600)) {
+        return json(request, env, {error: 'Too many requests. Please wait a few minutes and try again.'}, 429);
+      }
       const body = await readJson<{email?: unknown}>(request);
       const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
       const valid = EMAIL_RE.test(email);

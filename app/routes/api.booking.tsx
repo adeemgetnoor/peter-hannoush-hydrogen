@@ -3,6 +3,7 @@
 import type {Route} from './+types/api.booking';
 import {handle, json, readJson} from '~/lib/http.server';
 import {verifyRecaptcha} from '~/lib/recaptcha';
+import {isRateLimited} from '~/lib/rate-limit.server';
 import {CalendlyError, calendly, eventTypeFor, timeZone} from '~/lib/calendly';
 
 type Body = {
@@ -39,6 +40,9 @@ export function action({request, context}: Route.ActionArgs) {
   const {env} = context;
   return handle(request, env, {
     POST: async () => {
+      if (await isRateLimited(request, 'booking', 5, 3600)) {
+        return json(request, env, {error: 'Too many requests. Please wait a few minutes and try again.'}, 429);
+      }
       const b = await readJson<Body>(request);
       const captchaStatus = await verifyRecaptcha(request, env, b.recaptchaToken, 'booking');
       if (captchaStatus) return json(request, env, {error: captchaStatus === 503 ? 'Verification is unavailable. Please try again shortly.' : 'Verification failed. Please try again.'}, captchaStatus);
